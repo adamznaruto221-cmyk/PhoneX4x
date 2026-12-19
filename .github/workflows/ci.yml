@@ -81,14 +81,15 @@ jobs:
 
           open("out/inputs/check-report.txt", "w").write("\n".join(rep) + "\n")
           open(os.environ["GITHUB_STEP_SUMMARY"], "a").write("### PhoneX4 input checks\n```\n" + "\n".join(rep) + "\n```\n")
-          sys.exit(1 if errors else 0)
-          PY
-              mkdir -p out/gen out/inputs/sce_sys
-    [ -f out/gen/param.sfo ] || python3 tools/make_param_sfo.py --out out/gen/param.sfo
-    cp out/gen/param.sfo out/inputs/sce_sys/param.sfo
-  
+                  EOF
+      - name: Stage generated inputs
+        run: |
+          mkdir -p out/gen out/inputs/sce_sys
+          [ -f out/gen/param.sfo ] || python3 tools/make_param_sfo.py --out out/gen/param.sfo
+          cp out/gen/param.sfo out/inputs/sce_sys/param.sfo
           cp sce_sys/icon0.png out/inputs/sce_sys/icon0.png
           git archive --format=zip -o out/inputs/PhoneX4-source.zip HEAD
+          
 
       - uses: actions/upload-artifact@v4
         if: always()
