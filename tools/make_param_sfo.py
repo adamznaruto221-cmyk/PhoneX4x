@@ -20,8 +20,6 @@ def parse_env(path: str) -> dict:
 
 
 def build_sfo(entries: list) -> bytes:
-    # entries: list of (key, value_bytes, fmt_code)
-    # fmt_code: 0x0204 = UTF-8 string (NUL-terminated)
     header_len = 20
     key_table = bytearray()
     data_table = bytearray()
@@ -50,20 +48,13 @@ def build_sfo(entries: list) -> bytes:
         while padded_len % 4 != 0:
             padded_len += 1
         index_table.extend(
-            struct.pack(
-                "<HHIII",
-                key_offsets[i],
-                fmt,
-                raw_len,
-                padded_len,
-                data_offsets[i],
-            )
+            struct.pack("<HHIII", key_offsets[i], fmt, raw_len, padded_len, data_offsets[i])
         )
 
     header = struct.pack(
         "<IIIII",
-        0x46535000,  # \x00PSF
-        0x00000101,  # 1.1
+        0x46535000,
+        0x00000101,
         key_table_offset,
         data_table_offset,
         len(entries),
@@ -71,42 +62,23 @@ def build_sfo(entries: list) -> bytes:
     return header + bytes(index_table) + bytes(key_table) + bytes(data_table)
 
 
+def write_minimal_png(path: str) -> None:
+    png = (
+        b"\x89PNG\r\n\x1a\n"
+        b"\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89"
+        b"\x00\x00\x00\rIDATx\x9cc```b\x00\x00\x00\x05\x00\x01\r\n-\xb4"
+        b"\x00\x00\x00\x00IEND\xaeB`\x82"
+    )
+    with open(path, "wb") as f:
+        f.write(png)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Generate PS4 param.sfo")
+    parser.add_argument("out_dir", nargs="?", default=None)
     parser.add_argument("--env", default="pkg/pkg.env")
-    parser.add_argument("--out", default="sce_sys/param.sfo")
+    parser.add_argument("--out", default=None)
     parser.add_argument("--title", default=None)
     parser.add_argument("--title-id", default=None)
     parser.add_argument("--content-id", default=None)
-    args = parser.parse_args()
-
-    env = parse_env(args.env)
-    title = args.title or env.get("TITLE") or env.get("APP_TITLE") or "PhoneX4"
-    title_id = args.title_id or env.get("TITLE_ID") or "PHNX00001"
-    content_id = args.content_id or env.get("CONTENT_ID") or f"UP9000-{title_id}_00-PHONEX4000000000"
-
-    entries = [
-        ("APP_TYPE", b"ugh\x00", 0x0204),
-        ("APP_VER", b"01.00\x00", 0x0204),
-        ("ATTRIBUTE", b"\x00\x00\x00\x00", 0x0404),
-        ("CATEGORY", b"gd\x00", 0x0204),
-        ("CONTENT_ID", content_id.encode("utf-8") + b"\x00", 0x0204),
-        ("TITLE", title.encode("utf-8") + b"\x00", 0x0204),
-        ("TITLE_ID", title_id.encode("utf-8") + b"\x00", 0x0204),
-    ]
-    entries.sort(key=lambda x: x[0])
-
-    out_dir = os.path.dirname(args.out)
-    if out_dir:
-        os.makedirs(out_dir, exist_ok=True)
-
-    sfo_bytes = build_sfo(entries)
-    with open(args.out, "wb") as f:
-        f.write(sfo_bytes)
-
-    print(f"Wrote {args.out} ({len(sfo_bytes)} bytes) for {title_id}")
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())
+    args, _
